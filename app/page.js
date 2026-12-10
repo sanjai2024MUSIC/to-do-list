@@ -4,16 +4,11 @@
 import { useEffect, useState } from "react";
 
 export default function Home() {
-  // Store all todos
   const [todos, setTodos] = useState([]);
-
-  // Store input text
   const [title, setTitle] = useState("");
-
-  // Store loading and error messages
+  const [subtaskTitles, setSubtaskTitles] = useState({});
   const [error, setError] = useState("");
 
-  // Get todos from the database
   async function fetchTodos() {
     try {
       const response = await fetch("/api/todos");
@@ -30,12 +25,11 @@ export default function Home() {
     }
   }
 
-  // Load todos when the page opens
   useEffect(() => {
     fetchTodos();
   }, []);
 
-  // Add a new todo
+  // Add a main task
   async function addTodo(event) {
     event.preventDefault();
 
@@ -50,22 +44,61 @@ export default function Home() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ title }),
+        body: JSON.stringify({
+          title: title,
+        }),
       });
 
       if (!response.ok) {
-        throw new Error("Failed to add todo");
+        throw new Error("Failed to add task");
       }
 
       setTitle("");
-      setError("");
       fetchTodos();
     } catch (err) {
       setError(err.message);
     }
   }
 
-  // Mark a todo as completed or incomplete
+  // Add a subtask
+  async function addSubtask(event, parentId) {
+    event.preventDefault();
+
+    const subtaskTitle = subtaskTitles[parentId] || "";
+
+    if (!subtaskTitle.trim()) {
+      setError("Please enter a subtask");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/todos", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: subtaskTitle,
+          parentId: parentId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to add subtask");
+      }
+
+      setSubtaskTitles({
+        ...subtaskTitles,
+        [parentId]: "",
+      });
+
+      fetchTodos();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  // Mark task or subtask as completed
   async function toggleTodo(todo) {
     try {
       const response = await fetch("/api/todos", {
@@ -80,7 +113,7 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to update todo");
+        throw new Error("Failed to update task");
       }
 
       fetchTodos();
@@ -89,7 +122,7 @@ export default function Home() {
     }
   }
 
-  // Delete a todo
+  // Delete task or subtask
   async function deleteTodo(id) {
     try {
       const response = await fetch("/api/todos", {
@@ -101,7 +134,7 @@ export default function Home() {
       });
 
       if (!response.ok) {
-        throw new Error("Failed to delete todo");
+        throw new Error("Failed to delete task");
       }
 
       fetchTodos();
@@ -110,28 +143,22 @@ export default function Home() {
     }
   }
 
-  // Display the Todo List
   return (
-    <main
-      style={{
-        maxWidth: "600px",
-        margin: "60px auto",
-        padding: "20px",
-      }}
-    >
+    <main style={{
+      maxWidth: "600px",
+      margin: "60px auto",
+      padding: "20px",
+    }}>
       <h1>My Todo List</h1>
 
-      {/* Input form */}
+      {/* Main task form */}
       <form onSubmit={addTodo}>
         <input
           type="text"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           placeholder="Enter a task..."
-          style={{
-            padding: "12px",
-            width: "70%",
-          }}
+          style={{ padding: "12px", width: "70%" }}
         />
 
         <button type="submit" style={{ padding: "12px" }}>
@@ -139,51 +166,107 @@ export default function Home() {
         </button>
       </form>
 
-      {/* Show error messages */}
       {error && (
         <p style={{ color: "red" }}>{error}</p>
       )}
 
-      {/* Display all todos */}
+      {/* Display main tasks */}
       {todos.map((todo) => (
         <div
           key={todo.id}
-          style={{
-            marginTop: "20px",
+          style={{ marginTop: "25px" }}
+        >
+          <div style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-          }}
-        >
-          {/* Checkbox and task title */}
-          <label
-            style={{
+          }}>
+            <label style={{
               display: "flex",
               alignItems: "center",
               gap: "10px",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={todo.completed}
-              onChange={() => toggleTodo(todo)}
-            />
+            }}>
+              <input
+                type="checkbox"
+                checked={todo.completed}
+                onChange={() => toggleTodo(todo)}
+              />
 
-            <span
-              style={{
+              <span style={{
                 textDecoration: todo.completed
                   ? "line-through"
                   : "none",
-              }}
-            >
-              {todo.title}
-            </span>
-          </label>
+              }}>
+                {todo.title}
+              </span>
+            </label>
 
-          {/* Delete button */}
-          <button onClick={() => deleteTodo(todo.id)}>
-            Delete
-          </button>
+            <button onClick={() => deleteTodo(todo.id)}>
+              Delete
+            </button>
+          </div>
+
+          {/* Display subtasks */}
+          <div style={{ marginLeft: "30px", marginTop: "12px" }}>
+            {(todo.children || []).map((child) => (
+              <div
+                key={child.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  marginTop: "10px",
+                }}
+              >
+                <label style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                }}>
+                  <input
+                    type="checkbox"
+                    checked={child.completed}
+                    onChange={() => toggleTodo(child)}
+                  />
+
+                  <span style={{
+                    textDecoration: child.completed
+                      ? "line-through"
+                      : "none",
+                  }}>
+                    {child.title}
+                  </span>
+                </label>
+
+                <button onClick={() => deleteTodo(child.id)}>
+                  Delete
+                </button>
+              </div>
+            ))}
+
+            {/* Add subtask form */}
+            <form
+              onSubmit={(event) => addSubtask(event, todo.id)}
+              style={{ marginTop: "12px" }}
+            >
+              <input
+                type="text"
+                placeholder="Enter a subtask..."
+                value={subtaskTitles[todo.id] || ""}
+                onChange={(event) =>
+                  setSubtaskTitles({
+                    ...subtaskTitles,
+                    [todo.id]: event.target.value,
+                  })
+                }
+                style={{ padding: "8px" }}
+              />
+
+              <button type="submit" style={{ padding: "8px" }}>
+                Add Subtask
+              </button>
+            </form>
+          </div>
         </div>
       ))}
     </main>

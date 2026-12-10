@@ -12,4 +12,8 @@ model Todo {
   title     String
   completed Boolean  @default(false)
   createdAt DateTime @default(now())
+
+ parentId  Int?
+parent    Todo?    @relation("TodoSubtasks", fields: [parentId], references: [id], onDelete: Cascade)
+children  Todo[]   @relation("TodoSubtasks")
 }
